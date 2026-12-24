@@ -1,0 +1,6 @@
+{
+  "name": "First Fix Home Solutions",
+  "description": "Home maintenance service management app for First Fix Home Solutions (Repair • Service • Care) in Nawada, Bihar, supporting Customer, Technician, and Admin roles in Hindi and English.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

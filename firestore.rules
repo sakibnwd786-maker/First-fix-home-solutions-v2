@@ -1,0 +1,535 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() &&
+        'email' in request.auth.token &&
+        request.auth.token.email == 'sakibnwd786@gmail.com' &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isTechnician() {
+      return isSignedIn() && exists(/databases/$(database)/documents/technicians/$(request.auth.uid));
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'userId', 'displayName', 'email', 'mobile', 'address',
+          'landmark', 'preferredLanguage', 'role', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'displayName', 'email', 'mobile', 'address',
+          'landmark', 'preferredLanguage', 'role', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.mobile is string && data.mobile.size() <= 20 &&
+        data.address is string && data.address.size() <= 300 &&
+        data.landmark is string && data.landmark.size() <= 200 &&
+        data.preferredLanguage in ['en', 'hi'] &&
+        data.role in ['customer', 'technician', 'admin'] &&
+        data.demoRecord is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidServiceItem(data) {
+      return data.keys().hasAll([
+          'categoryKey', 'nameEn', 'nameHi', 'descriptionEn', 'descriptionHi',
+          'basePrice', 'inspectionCharge', 'estimatedMinutes', 'available',
+          'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'categoryKey', 'nameEn', 'nameHi', 'descriptionEn', 'descriptionHi',
+          'basePrice', 'inspectionCharge', 'estimatedMinutes', 'available',
+          'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.categoryKey is string && data.categoryKey.size() >= 1 && data.categoryKey.size() <= 60 &&
+        data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 120 &&
+        data.nameHi is string && data.nameHi.size() >= 1 && data.nameHi.size() <= 160 &&
+        data.descriptionEn is string && data.descriptionEn.size() <= 600 &&
+        data.descriptionHi is string && data.descriptionHi.size() <= 800 &&
+        data.basePrice is int && data.basePrice >= 0 && data.basePrice <= 1000000 &&
+        data.inspectionCharge is int && data.inspectionCharge >= 0 && data.inspectionCharge <= 100000 &&
+        data.estimatedMinutes is int && data.estimatedMinutes >= 5 && data.estimatedMinutes <= 1440 &&
+        data.available is bool &&
+        data.demoRecord is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTechnicianProfile(data) {
+      return data.keys().hasAll([
+          'userId', 'name', 'mobile', 'specialty', 'area',
+          'available', 'activeJobsCount', 'ratingAvg', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'name', 'mobile', 'specialty', 'area',
+          'available', 'activeJobsCount', 'ratingAvg', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.mobile is string && data.mobile.size() >= 6 && data.mobile.size() <= 20 &&
+        data.specialty is string && data.specialty.size() >= 1 && data.specialty.size() <= 120 &&
+        data.area is string && data.area.size() >= 1 && data.area.size() <= 120 &&
+        data.available is bool &&
+        data.activeJobsCount is int && data.activeJobsCount >= 0 && data.activeJobsCount <= 500 &&
+        (data.ratingAvg is float || data.ratingAvg is int) && data.ratingAvg >= 0 && data.ratingAvg <= 5 &&
+        data.demoRecord is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'bookingNumber', 'customerId', 'customerName', 'customerMobile',
+          'address', 'landmark', 'serviceId', 'serviceNameEn', 'serviceNameHi',
+          'preferredDate', 'preferredTime', 'problemDescription', 'photoNotes',
+          'status', 'technicianUserId', 'technicianId', 'technicianName',
+          'technicianMobile', 'checklistItems', 'beforeAfterNotes',
+          'materialsUsed', 'materialCharges', 'labourCharges', 'otherCharges',
+          'technicianRemarks', 'customerSignatureName', 'estimatedTotal',
+          'adminVerified', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookingNumber', 'customerId', 'customerName', 'customerMobile',
+          'address', 'landmark', 'serviceId', 'serviceNameEn', 'serviceNameHi',
+          'preferredDate', 'preferredTime', 'problemDescription', 'photoNotes',
+          'status', 'technicianUserId', 'technicianId', 'technicianName',
+          'technicianMobile', 'checklistItems', 'beforeAfterNotes',
+          'materialsUsed', 'materialCharges', 'labourCharges', 'otherCharges',
+          'technicianRemarks', 'customerSignatureName', 'estimatedTotal',
+          'adminVerified', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.bookingNumber is string && data.bookingNumber.size() >= 1 && data.bookingNumber.size() <= 40 &&
+        data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.customerMobile is string && data.customerMobile.size() >= 6 && data.customerMobile.size() <= 20 &&
+        data.address is string && data.address.size() >= 3 && data.address.size() <= 300 &&
+        data.landmark is string && data.landmark.size() <= 200 &&
+        data.serviceId is string && data.serviceId.size() >= 1 && data.serviceId.size() <= 80 &&
+        data.serviceNameEn is string && data.serviceNameEn.size() >= 1 && data.serviceNameEn.size() <= 120 &&
+        data.serviceNameHi is string && data.serviceNameHi.size() >= 1 && data.serviceNameHi.size() <= 160 &&
+        data.preferredDate is string && data.preferredDate.size() >= 1 && data.preferredDate.size() <= 40 &&
+        data.preferredTime is string && data.preferredTime.size() >= 1 && data.preferredTime.size() <= 40 &&
+        data.problemDescription is string && data.problemDescription.size() >= 1 && data.problemDescription.size() <= 1000 &&
+        data.photoNotes is list && data.photoNotes.size() <= 10 &&
+        (data.photoNotes.size() == 0 || (data.photoNotes[0] is string && data.photoNotes[0].size() <= 300)) &&
+        data.status in [
+          'Pending', 'Approved', 'Assigned', 'Accepted',
+          'On The Way', 'In Progress', 'Completed', 'Verified',
+          'Cancelled', 'Rejected'
+        ] &&
+        data.technicianUserId is string && data.technicianUserId.size() <= 128 &&
+        data.technicianId is string && data.technicianId.size() <= 128 &&
+        data.technicianName is string && data.technicianName.size() <= 120 &&
+        data.technicianMobile is string && data.technicianMobile.size() <= 20 &&
+        data.checklistItems is list && data.checklistItems.size() <= 30 &&
+        (data.checklistItems.size() == 0 || (data.checklistItems[0] is string && data.checklistItems[0].size() <= 200)) &&
+        data.beforeAfterNotes is string && data.beforeAfterNotes.size() <= 1000 &&
+        data.materialsUsed is string && data.materialsUsed.size() <= 600 &&
+        data.materialCharges is int && data.materialCharges >= 0 && data.materialCharges <= 1000000 &&
+        data.labourCharges is int && data.labourCharges >= 0 && data.labourCharges <= 1000000 &&
+        data.otherCharges is int && data.otherCharges >= 0 && data.otherCharges <= 1000000 &&
+        data.technicianRemarks is string && data.technicianRemarks.size() <= 600 &&
+        data.customerSignatureName is string && data.customerSignatureName.size() <= 120 &&
+        data.estimatedTotal is int && data.estimatedTotal >= 0 && data.estimatedTotal <= 3000000 &&
+        data.adminVerified is bool &&
+        data.demoRecord is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll([
+          'invoiceNumber', 'bookingId', 'customerId', 'customerName',
+          'customerMobile', 'customerAddress', 'serviceName', 'technicianUserId',
+          'technicianName', 'labourCharges', 'materialCharges', 'otherCharges',
+          'totalAmount', 'amountReceived', 'pendingAmount', 'paymentMethod',
+          'paymentStatus', 'invoiceDate', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'invoiceNumber', 'bookingId', 'customerId', 'customerName',
+          'customerMobile', 'customerAddress', 'serviceName', 'technicianUserId',
+          'technicianName', 'labourCharges', 'materialCharges', 'otherCharges',
+          'totalAmount', 'amountReceived', 'pendingAmount', 'paymentMethod',
+          'paymentStatus', 'invoiceDate', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 40 &&
+        data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 128 &&
+        data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.customerMobile is string && data.customerMobile.size() <= 20 &&
+        data.customerAddress is string && data.customerAddress.size() <= 300 &&
+        data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 160 &&
+        data.technicianUserId is string && data.technicianUserId.size() <= 128 &&
+        data.technicianName is string && data.technicianName.size() <= 120 &&
+        data.labourCharges is int && data.labourCharges >= 0 && data.labourCharges <= 1000000 &&
+        data.materialCharges is int && data.materialCharges >= 0 && data.materialCharges <= 1000000 &&
+        data.otherCharges is int && data.otherCharges >= 0 && data.otherCharges <= 1000000 &&
+        data.totalAmount is int && data.totalAmount >= 0 && data.totalAmount <= 3000000 &&
+        data.amountReceived is int && data.amountReceived >= 0 && data.amountReceived <= 3000000 &&
+        data.pendingAmount is int && data.pendingAmount >= 0 && data.pendingAmount <= 3000000 &&
+        data.paymentMethod in ['Pending', 'Cash', 'UPI', 'Bank Transfer'] &&
+        data.paymentStatus in ['Unpaid', 'Partial', 'Paid'] &&
+        data.invoiceDate is string && data.invoiceDate.size() >= 1 && data.invoiceDate.size() <= 40 &&
+        data.demoRecord is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.keys().hasAll([
+          'invoiceId', 'bookingId', 'customerId', 'customerName', 'amount',
+          'paymentMethod', 'referenceNumber', 'verifiedByAdmin', 'paymentDate',
+          'notes', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'invoiceId', 'bookingId', 'customerId', 'customerName', 'amount',
+          'paymentMethod', 'referenceNumber', 'verifiedByAdmin', 'paymentDate',
+          'notes', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.invoiceId is string && data.invoiceId.size() >= 1 && data.invoiceId.size() <= 128 &&
+        data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 128 &&
+        data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.amount is int && data.amount >= 1 && data.amount <= 3000000 &&
+        data.paymentMethod in ['Cash', 'UPI', 'Bank Transfer'] &&
+        data.referenceNumber is string && data.referenceNumber.size() <= 100 &&
+        data.verifiedByAdmin is bool &&
+        data.paymentDate is string && data.paymentDate.size() >= 1 && data.paymentDate.size() <= 40 &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.demoRecord is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'amount', 'expenseDate', 'notes',
+          'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'category', 'amount', 'expenseDate', 'notes',
+          'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.amount is int && data.amount >= 0 && data.amount <= 3000000 &&
+        data.expenseDate is string && data.expenseDate.size() >= 1 && data.expenseDate.size() <= 40 &&
+        data.notes is string && data.notes.size() <= 400 &&
+        data.demoRecord is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAttendanceRecord(data) {
+      return data.keys().hasAll([
+          'technicianUserId', 'technicianName', 'date', 'status',
+          'checkInTime', 'notes', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'technicianUserId', 'technicianName', 'date', 'status',
+          'checkInTime', 'notes', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.technicianUserId is string && data.technicianUserId.size() >= 1 && data.technicianUserId.size() <= 128 &&
+        data.technicianName is string && data.technicianName.size() >= 1 && data.technicianName.size() <= 120 &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 40 &&
+        data.status in ['Present', 'Half Day', 'Absent', 'Leave'] &&
+        data.checkInTime is string && data.checkInTime.size() <= 40 &&
+        data.notes is string && data.notes.size() <= 300 &&
+        data.demoRecord is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidComplaint(data) {
+      return data.keys().hasAll([
+          'customerId', 'customerName', 'bookingId', 'subject',
+          'description', 'status', 'adminResponse', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customerId', 'customerName', 'bookingId', 'subject',
+          'description', 'status', 'adminResponse', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.bookingId is string && data.bookingId.size() <= 128 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 140 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 1000 &&
+        data.status in ['Open', 'In Review', 'Resolved'] &&
+        data.adminResponse is string && data.adminResponse.size() <= 600 &&
+        data.demoRecord is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'customerId', 'customerName', 'bookingId', 'serviceName',
+          'technicianName', 'rating', 'comment', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customerId', 'customerName', 'bookingId', 'serviceName',
+          'technicianName', 'rating', 'comment', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 128 &&
+        data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 160 &&
+        data.technicianName is string && data.technicianName.size() <= 120 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() <= 600 &&
+        data.demoRecord is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotificationItem(data) {
+      return data.keys().hasAll([
+          'userId', 'titleEn', 'titleHi', 'messageEn', 'messageHi',
+          'type', 'bookingId', 'readFlag', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'titleEn', 'titleHi', 'messageEn', 'messageHi',
+          'type', 'bookingId', 'readFlag', 'demoRecord', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 120 &&
+        data.titleHi is string && data.titleHi.size() >= 1 && data.titleHi.size() <= 160 &&
+        data.messageEn is string && data.messageEn.size() >= 1 && data.messageEn.size() <= 400 &&
+        data.messageHi is string && data.messageHi.size() >= 1 && data.messageHi.size() <= 500 &&
+        data.type is string && data.type.size() >= 1 && data.type.size() <= 40 &&
+        data.bookingId is string && data.bookingId.size() <= 128 &&
+        data.readFlag is bool &&
+        data.demoRecord is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isValidAdminRecord(incoming()) &&
+        (isAdmin() || (isBootstrapAdmin() && request.auth.uid == userId && incoming().uid == userId));
+      allow update, delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) && (
+        isAdmin() ||
+        (request.auth.uid == userId && incoming().userId == request.auth.uid && incoming().role == 'customer')
+      );
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (request.auth.uid == userId &&
+           incoming().role == existing().role &&
+           incoming().diff(existing()).affectedKeys().hasOnly([
+             'displayName', 'email', 'mobile', 'address', 'landmark', 'preferredLanguage', 'updatedAt'
+           ]))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /services/{serviceId} {
+      allow get: if isSignedIn() && isValidId(serviceId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(serviceId) && isValidServiceItem(incoming());
+      allow update: if isAdmin() && isValidId(serviceId) && isValidServiceItem(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    match /technicians/{techId} {
+      allow get: if isSignedIn() && isValidId(techId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isAdmin() && isValidId(techId) && isValidTechnicianProfile(incoming());
+      allow update: if isSignedIn() && isValidId(techId) && isValidTechnicianProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (existing().userId == request.auth.uid &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['available', 'area', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(techId);
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (
+        isAdmin() ||
+        existing().customerId == request.auth.uid ||
+        existing().technicianUserId == request.auth.uid
+      );
+      allow list: if isAdmin() || (isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        existing().technicianUserId == request.auth.uid
+      ));
+
+      allow create: if isSignedIn() && isValidId(bookingId) && isValidBooking(incoming()) && (
+        isAdmin() ||
+        (incoming().customerId == request.auth.uid &&
+         incoming().status == 'Pending' &&
+         incoming().adminVerified == false &&
+         incoming().technicianUserId == '' &&
+         incoming().technicianId == '')
+      );
+
+      allow update: if isSignedIn() && isValidId(bookingId) && isValidBooking(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (existing().customerId == request.auth.uid &&
+           existing().status == 'Pending' &&
+           incoming().status == 'Cancelled' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          (existing().technicianUserId == request.auth.uid &&
+           existing().technicianUserId != '' &&
+           !(existing().status in ['Verified', 'Cancelled', 'Rejected']) &&
+           incoming().status in ['Accepted', 'Assigned', 'On The Way', 'In Progress', 'Completed'] &&
+           incoming().diff(existing()).affectedKeys().hasOnly([
+             'status', 'checklistItems', 'beforeAfterNotes', 'materialsUsed',
+             'materialCharges', 'labourCharges', 'otherCharges', 'technicianRemarks',
+             'customerSignatureName', 'estimatedTotal', 'updatedAt'
+           ]))
+        );
+
+      allow delete: if isAdmin() && isValidId(bookingId);
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isSignedIn() && isValidId(invoiceId) && (isAdmin() || existing().customerId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && existing().customerId == request.auth.uid);
+      allow create: if isAdmin() && isValidId(invoiceId) && isValidInvoice(incoming());
+      allow update: if isAdmin() && isValidId(invoiceId) && isValidInvoice(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(invoiceId);
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && (isAdmin() || existing().customerId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && existing().customerId == request.auth.uid);
+      allow create: if isAdmin() && isValidId(paymentId) && isValidPaymentRecord(incoming());
+      allow update: if isAdmin() && isValidId(paymentId) && isValidPaymentRecord(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isAdmin() && isValidId(expenseId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(expenseId) && isValidExpense(incoming());
+      allow update: if isAdmin() && isValidId(expenseId) && isValidExpense(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(expenseId);
+    }
+
+    match /attendance/{attendanceId} {
+      allow get: if isSignedIn() && isValidId(attendanceId) && (isAdmin() || existing().technicianUserId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && existing().technicianUserId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(attendanceId) && isValidAttendanceRecord(incoming()) && (
+        isAdmin() || (isTechnician() && incoming().technicianUserId == request.auth.uid)
+      );
+      allow update: if isAdmin() && isValidId(attendanceId) && isValidAttendanceRecord(incoming()) &&
+        incoming().technicianUserId == existing().technicianUserId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(attendanceId);
+    }
+
+    match /complaints/{complaintId} {
+      allow get: if isSignedIn() && isValidId(complaintId) && (isAdmin() || existing().customerId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && existing().customerId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(complaintId) && isValidComplaint(incoming()) && (
+        isAdmin() || (incoming().customerId == request.auth.uid && incoming().status == 'Open' && incoming().adminResponse == '')
+      );
+      allow update: if isAdmin() && isValidId(complaintId) && isValidComplaint(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(complaintId);
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(reviewId) && isValidReview(incoming()) &&
+        incoming().customerId == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(reviewId) && isValidReview(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() || existing().customerId == request.auth.uid
+        );
+      allow delete: if isSignedIn() && isValidId(reviewId) && (isAdmin() || existing().customerId == request.auth.uid);
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(notificationId) && isValidNotificationItem(incoming()) && (
+        isAdmin() || incoming().userId == request.auth.uid
+      );
+      allow update: if isSignedIn() && isValidId(notificationId) && isValidNotificationItem(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (existing().userId == request.auth.uid &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+  }
+}

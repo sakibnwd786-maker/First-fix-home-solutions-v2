@@ -1,0 +1,301 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator registry entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["uid", "email", "displayName", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Customer, technician, or admin profile record with Nawada address and mobile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "mobile": { "type": "string" },
+        "address": { "type": "string" },
+        "landmark": { "type": "string" },
+        "preferredLanguage": { "type": "string", "enum": ["en", "hi"] },
+        "role": { "type": "string", "enum": ["customer", "technician", "admin"] },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "mobile", "address", "landmark", "preferredLanguage", "role", "demoRecord", "createdAt", "updatedAt"]
+    },
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Home maintenance service category with editable bilingual descriptions and pricing.",
+      "type": "object",
+      "properties": {
+        "categoryKey": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "nameHi": { "type": "string" },
+        "descriptionEn": { "type": "string" },
+        "descriptionHi": { "type": "string" },
+        "basePrice": { "type": "integer" },
+        "inspectionCharge": { "type": "integer" },
+        "estimatedMinutes": { "type": "integer" },
+        "available": { "type": "boolean" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["categoryKey", "nameEn", "nameHi", "descriptionEn", "descriptionHi", "basePrice", "inspectionCharge", "estimatedMinutes", "available", "demoRecord", "createdAt", "updatedAt"]
+    },
+    "TechnicianProfile": {
+      "title": "TechnicianProfile",
+      "description": "Field technician profile with specialty and availability.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "mobile": { "type": "string" },
+        "specialty": { "type": "string" },
+        "area": { "type": "string" },
+        "available": { "type": "boolean" },
+        "activeJobsCount": { "type": "integer" },
+        "ratingAvg": { "type": "number" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "mobile", "specialty", "area", "available", "activeJobsCount", "ratingAvg", "demoRecord", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "End-to-end service booking with status workflow, checklist, materials, charges, and signature.",
+      "type": "object",
+      "properties": {
+        "bookingNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerMobile": { "type": "string" },
+        "address": { "type": "string" },
+        "landmark": { "type": "string" },
+        "serviceId": { "type": "string" },
+        "serviceNameEn": { "type": "string" },
+        "serviceNameHi": { "type": "string" },
+        "preferredDate": { "type": "string" },
+        "preferredTime": { "type": "string" },
+        "problemDescription": { "type": "string" },
+        "photoNotes": { "type": "array" },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Assigned", "Accepted", "On The Way", "In Progress", "Completed", "Verified", "Cancelled", "Rejected"] },
+        "technicianUserId": { "type": "string" },
+        "technicianId": { "type": "string" },
+        "technicianName": { "type": "string" },
+        "technicianMobile": { "type": "string" },
+        "checklistItems": { "type": "array" },
+        "beforeAfterNotes": { "type": "string" },
+        "materialsUsed": { "type": "string" },
+        "materialCharges": { "type": "integer" },
+        "labourCharges": { "type": "integer" },
+        "otherCharges": { "type": "integer" },
+        "technicianRemarks": { "type": "string" },
+        "customerSignatureName": { "type": "string" },
+        "estimatedTotal": { "type": "integer" },
+        "adminVerified": { "type": "boolean" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingNumber", "customerId", "customerName", "customerMobile", "address", "landmark", "serviceId", "serviceNameEn", "serviceNameHi", "preferredDate", "preferredTime", "problemDescription", "photoNotes", "status", "technicianUserId", "technicianId", "technicianName", "technicianMobile", "checklistItems", "beforeAfterNotes", "materialsUsed", "materialCharges", "labourCharges", "otherCharges", "technicianRemarks", "customerSignatureName", "estimatedTotal", "adminVerified", "demoRecord", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Corporate service invoice with itemized charges and verified payment balances.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerMobile": { "type": "string" },
+        "customerAddress": { "type": "string" },
+        "serviceName": { "type": "string" },
+        "technicianUserId": { "type": "string" },
+        "technicianName": { "type": "string" },
+        "labourCharges": { "type": "integer" },
+        "materialCharges": { "type": "integer" },
+        "otherCharges": { "type": "integer" },
+        "totalAmount": { "type": "integer" },
+        "amountReceived": { "type": "integer" },
+        "pendingAmount": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["Pending", "Cash", "UPI", "Bank Transfer"] },
+        "paymentStatus": { "type": "string", "enum": ["Unpaid", "Partial", "Paid"] },
+        "invoiceDate": { "type": "string" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceNumber", "bookingId", "customerId", "customerName", "customerMobile", "customerAddress", "serviceName", "technicianUserId", "technicianName", "labourCharges", "materialCharges", "otherCharges", "totalAmount", "amountReceived", "pendingAmount", "paymentMethod", "paymentStatus", "invoiceDate", "demoRecord", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Verified payment record for Cash, UPI, or Bank Transfer.",
+      "type": "object",
+      "properties": {
+        "invoiceId": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "amount": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["Cash", "UPI", "Bank Transfer"] },
+        "referenceNumber": { "type": "string" },
+        "verifiedByAdmin": { "type": "boolean" },
+        "paymentDate": { "type": "string" },
+        "notes": { "type": "string" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceId", "bookingId", "customerId", "customerName", "amount", "paymentMethod", "referenceNumber", "verifiedByAdmin", "paymentDate", "notes", "demoRecord", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Business operating expense for profit and loss estimates.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "amount": { "type": "integer" },
+        "expenseDate": { "type": "string" },
+        "notes": { "type": "string" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "amount", "expenseDate", "notes", "demoRecord", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily technician attendance record.",
+      "type": "object",
+      "properties": {
+        "technicianUserId": { "type": "string" },
+        "technicianName": { "type": "string" },
+        "date": { "type": "string" },
+        "status": { "type": "string", "enum": ["Present", "Half Day", "Absent", "Leave"] },
+        "checkInTime": { "type": "string" },
+        "notes": { "type": "string" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["technicianUserId", "technicianName", "date", "status", "checkInTime", "notes", "demoRecord", "createdAt", "updatedAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Customer complaint and resolution record.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "subject": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["Open", "In Review", "Resolved"] },
+        "adminResponse": { "type": "string" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "customerName", "bookingId", "subject", "description", "status", "adminResponse", "demoRecord", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer feedback and star rating.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "serviceName": { "type": "string" },
+        "technicianName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "customerName", "bookingId", "serviceName", "technicianName", "rating", "comment", "demoRecord", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "In-app alert and WhatsApp log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "titleEn": { "type": "string" },
+        "titleHi": { "type": "string" },
+        "messageEn": { "type": "string" },
+        "messageHi": { "type": "string" },
+        "type": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "readFlag": { "type": "boolean" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "titleEn", "titleHi", "messageEn", "messageHi", "type", "bookingId", "readFlag", "demoRecord", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator registry."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Customer, technician, and admin profiles."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "Service catalog with editable prices and descriptions."
+    },
+    "/technicians/{techId}": {
+      "schema": { "$ref": "#/entities/TechnicianProfile" },
+      "description": "Technician roster and profiles."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Service bookings and technician job workflows."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Generated service invoices."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Verified payment records."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Business operating expenses."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Technician attendance records."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Customer complaints."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Customer service reviews."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "User alerts and notification logs."
+    }
+  }
+}
